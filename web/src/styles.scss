@@ -1,0 +1,46 @@
+// Bootstrap 5.3 + Bootswatch "Lumen", compiled locally.
+// The theme's Google Fonts import is disabled: the font is bundled via @fontsource (works offline).
+$web-font-path: false;
+
+@import "bootswatch/dist/lumen/variables";
+@import "bootstrap/scss/bootstrap";
+@import "bootswatch/dist/lumen/bootswatch";
+
+// --- Severity colors (critical → info) ---
+$sev-critical: $purple;
+$sev-low: #f1c40f;
+
+.bg-sev-critical { background-color: $sev-critical !important; color: $white !important; }
+.bg-sev-high { background-color: $danger !important; color: $white !important; }
+.bg-sev-medium { background-color: $warning !important; color: $white !important; }
+.bg-sev-low { background-color: $sev-low !important; color: $gray-900 !important; }
+.bg-sev-info { background-color: $gray-600 !important; color: $white !important; }
+.text-sev-critical { color: $sev-critical !important; }
+.text-sev-high { color: $danger !important; }
+.text-sev-medium { color: $warning !important; }
+.text-sev-low { color: darken($sev-low, 10%) !important; }
+
+// --- Layout ---
+body { min-height: 100vh; }
+.app-main { padding-top: 1.25rem; padding-bottom: 2rem; }
+.stat-value { font-size: 1.9rem; font-weight: 700; line-height: 1.2; }
+.stat-label { font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: var(--bs-secondary-color); }
+.small-muted { font-size: 0.8rem; color: var(--bs-secondary-color); }
+.code-block { white-space: pre-wrap; word-break: break-all; font-size: 0.8rem; margin: 0; }
+.script-list { max-height: 340px; overflow-y: auto; }
+.script-list .list-group-item { cursor: pointer; }
+.cursor-pointer { cursor: pointer; }
+.progress-cell { min-width: 150px; }
+.option-flag {
+  font-family: $font-family-monospace;
+  font-size: 0.7rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+  padding: 0 0.3rem;
+  color: var(--bs-secondary-color);
+}
+.level-card { cursor: pointer; height: 100%; transition: border-color 0.15s, box-shadow 0.15s; }
+.level-card.active { border-color: $primary; box-shadow: 0 0 0 0.2rem rgba($primary, 0.25); }
+.table td, .table th { vertical-align: middle; }
+.navbar-brand { font-weight: 700; }
+.toast-container { z-index: 2000; }

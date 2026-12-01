@@ -1,0 +1,24 @@
+services:
+  nmap-tasks:
+    build:
+      context: .
+      args:
+        NMAP_VERSION: "7.98"
+    image: nmap-tasks:latest
+    container_name: nmap-tasks
+    # Host network: scans see the LAN exactly as the host does (correct ARP/MAC and OS detection).
+    # The GUI is reachable at http://<host>:${PORT:-8080}
+    network_mode: host
+    # Required for SYN/UDP scans and OS detection (nmap has file capabilities in the image)
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: ${PORT:-8080}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

@@ -1,0 +1,24 @@
+# Development without Node on the host: mounts the sources and runs the server (tsx watch) and Vite with hot reload.
+# Usage: docker compose -f docker-compose.dev.yml up --build
+services:
+  dev:
+    build:
+      context: .
+      target: dev
+    network_mode: host
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    init: true
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+      VITE_HOST: 0.0.0.0
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - .:/app
+      - dev-node-modules:/app/node_modules
+      - ./data:/data
+    command: sh -c "npm install && npm run dev"
+volumes:
+  dev-node-modules:
