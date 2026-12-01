@@ -9,7 +9,21 @@ function int(name: string, def: number): number {
 }
 
 const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(process.cwd(), 'data'));
-fs.mkdirSync(path.join(dataDir, 'scans'), { recursive: true });
+try {
+  fs.mkdirSync(path.join(dataDir, 'scans'), { recursive: true });
+  fs.accessSync(dataDir, fs.constants.W_OK);
+} catch (err) {
+  const code = (err as NodeJS.ErrnoException).code;
+  if (code === 'EACCES' || code === 'EPERM') {
+    const uid = process.getuid?.();
+    console.error(
+      `Data folder ${dataDir} is not writable by the current user` + (uid !== undefined ? ` (uid ${uid})` : '') + '.\n' +
+        `With Docker, run on the host: sudo chown -R ${uid ?? 1000}:${uid ?? 1000} data`,
+    );
+    process.exit(1);
+  }
+  throw err;
+}
 
 function loadSecret(): string {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;

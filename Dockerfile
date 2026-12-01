@@ -72,7 +72,9 @@ RUN cp /opt/nmap/bin/nmap /opt/nmap/bin/nmap-unprivileged \
     && setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /opt/nmap/bin/nmap \
     && mkdir -p /app/node_modules /data && chown -R node:node /app /data
 ENV NMAP_PATH=/opt/nmap/bin/nmap NMAP_FALLBACK_PATH=/opt/nmap/bin/nmap-unprivileged DATA_DIR=/data
-USER node
+# Starts as root only to fix the ownership of /data, then drops to "node"
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 WORKDIR /app
 
 ############################
@@ -107,9 +109,12 @@ ENV NODE_ENV=production \
 
 RUN mkdir -p /data && chown node:node /data
 VOLUME /data
-USER node
+# The container starts as root only to make /data (bind mount ./data) writable by "node",
+# then the entrypoint drops to "node" before starting the server.
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 WORKDIR /app/server
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["node", "dist/index.js"]

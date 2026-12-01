@@ -60,14 +60,10 @@ No Node.js and no nmap need to be installed on the host.
    Edit `.env` and at least set `ADMIN_PASSWORD` and `TZ` (e.g. `Europe/Rome`).
    All the settings are listed under [Configuration](#configuration).
 
-3. **Create the data folder** and make it writable by the container user (UID 1000):
+   Data is stored in `./data`, next to `docker-compose.yml`. The folder is created on first start
+   and its permissions are fixed automatically, so no manual `chown` is needed.
 
-   ```bash
-   mkdir -p data
-   sudo chown 1000:1000 data
-   ```
-
-4. **Build the image and start the container**:
+3. **Build the image and start the container**:
 
    ```bash
    docker compose up -d --build
@@ -75,7 +71,7 @@ No Node.js and no nmap need to be installed on the host.
 
    The first build compiles nmap from source and takes a few minutes. Later builds use the Docker cache.
 
-5. **Check the logs**:
+4. **Check the logs**:
 
    ```bash
    docker compose logs -f
@@ -84,13 +80,13 @@ No Node.js and no nmap need to be installed on the host.
    If `ADMIN_PASSWORD` was left empty, the logs show the generated password for the `admin` user at first startup.
    The logs also report the detected nmap version and whether raw-socket privileges are available.
 
-6. **Open the GUI** at `http://<host>:8080`. Use the port set in `PORT` if you changed it.
+5. **Open the GUI** at `http://<host>:8080`. Use the port set in `PORT` if you changed it.
 
 ## First login
 
 ![Login](imgs/login.png)
 
-Log in with `admin` (or the `ADMIN_USERNAME` you configured) and the password from step 5.
+Log in with `admin` (or the `ADMIN_USERNAME` you configured) and the password set in `.env` (step 2) or shown in the logs (step 4).
 You can change the password later in **Settings**.
 
 The admin user is created only at first startup, when the database is empty. Changing
@@ -178,10 +174,12 @@ Settings are read from the `.env` file next to `docker-compose.yml`. After chang
 - **Host network** (`network_mode: host`): nmap sees the LAN exactly as the host does, so MAC addresses, ARP
   discovery and OS detection are reliable. Because of this, the GUI port is set with `PORT`, not with a port mapping.
 - **Capabilities** (`cap_add: [NET_RAW, NET_ADMIN]`): needed for SYN and UDP scans and for OS detection.
-  Inside the image, the nmap binary has file capabilities (`setcap`) and the server runs as the non-root user `node`.
+  Inside the image, the nmap binary has file capabilities (`setcap`) and the server runs as the non-root user `node`
+  (the entrypoint starts as root only to fix the ownership of `/data`, then drops to `node`).
   If the container starts without these capabilities, the application still works in reduced mode
   (TCP connect scans only, `-sT`) and shows this in the GUI.
-- **Data volume** (`./data:/data`): holds the database and the XML output of every scan.
+- **Data volume** (`./data:/data`): holds the database and the XML output of every scan. At every start
+  the entrypoint makes it owned by the container user (UID 1000), so it works even if `./data` was created by root.
 
 ## Managing the container
 
@@ -244,8 +242,8 @@ tar czf nmap-tasks-backup-$(date +%F).tgz data
 docker compose start
 ```
 
-To restore, stop the container, replace `./data` with the content of the archive (owned by UID 1000)
-and start it again.
+To restore, stop the container, replace `./data` with the content of the archive and start it again
+(ownership is fixed automatically at startup).
 
 ## Security
 
@@ -275,13 +273,130 @@ To add a language (e.g. German):
 
 | Problem | Fix |
 |---|---|
-| The container exits with a permission error on `/data` | `sudo chown -R 1000:1000 data` |
+| The container exits with a permission error on `/data` | Rebuild the image (`docker compose up -d --build`): the entrypoint fixes the permissions. If you set `user:` in the compose file, run `sudo chown -R 1000:1000 data` yourself |
 | The GUI says privileged scans are not available | Check that `cap_add` is in `docker-compose.yml` and that Docker is not in rootless mode, then run `docker compose up -d` |
 | Forgot the admin password | Stop the container, move `data/nmap-tasks.db` aside, set `ADMIN_PASSWORD` in `.env` and start again. **This starts with an empty database** |
 | The GUI port is already in use | Set another `PORT` in `.env` and run `docker compose up -d` |
 | No CVEs in the results | The `vulners` script needs Internet access to `vulners.com`. Also, CVEs need a scan level with service detection (2 or higher) and vulnerability scripts (level 4–5, or scripts selected in advanced mode) |
 | The nmap download fails during the build | Use the [offline nmap source](#offline-nmap-source) |
 | Two instances on the same host log each other out | Browsers share cookies across ports of the same host name. Open the instances with different host names |
+
+### Installing Docker on Kali Linux
+
+Kali ships Docker in its own repositories. The package is `docker.io`: the `docker` package on Kali is an
+unrelated program.
+
+```bash
+sudo apt update
+sudo apt install -y docker.io docker-compose
+sudo systemctl enable docker --now
+```
+
+For a more recent version, install Docker CE from the official Docker repository. Kali is based on Debian, but
+Docker does not recognize its codename, so the Debian codename (`trixie`) must be set by hand:
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl gnupg
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian trixie stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable docker --now
+```
+
+Check the installation:
+
+```bash
+sudo docker run --rm hello-world
+sudo docker compose version     # with the Kali package it may be: docker-compose version
+```
+
+If only `docker-compose` (with the hyphen) is available, use it in place of `docker compose` in all the commands
+of this README.
+
+Use Docker Engine, not Docker Desktop: Docker Desktop does not support `network_mode: host`, so the GUI port
+would not be reachable.
+
+### Running Docker as root (`permission denied ... docker.sock`)
+
+The error `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` means
+that the current user is not allowed to talk to the Docker daemon. There are two ways to fix it.
+
+Run every Docker command as root with `sudo`:
+
+```bash
+sudo docker compose up -d --build
+sudo docker compose ps
+sudo docker compose logs -f
+```
+
+Or add your user to the `docker` group, so that `sudo` is no longer needed:
+
+```bash
+sudo usermod -aG docker $USER
+newgrp docker      # applies to this terminal only; log out and in again to apply it everywhere
+docker ps          # must work without sudo
+```
+
+Members of the `docker` group have root-equivalent access to the host. Add only trusted users.
+
+### Checking the data folder (`EACCES` on `/data`)
+
+The application stores everything in `./data`, next to `docker-compose.yml`. If the folder is not writable by
+the container user (UID 1000), the server cannot start. The container keeps restarting and the GUI port does not
+answer. This typically happens when `./data` was created by Docker as root and the image is older than the
+automatic permission fix.
+
+1. Check that the application answers. Run this on the Docker host itself:
+
+   ```bash
+   curl -i http://127.0.0.1:8080/api/health     # expected: HTTP 200 and {"ok":true}
+   ```
+
+   `Failed to connect` means the server is not running.
+
+2. Check the container status and its logs:
+
+   ```bash
+   docker compose ps                  # "Restarting" or "Exited" = the server stops at startup
+   docker compose logs --tail 50
+   ```
+
+   The data folder problem shows one of these messages:
+
+   ```text
+   Error: EACCES: permission denied, mkdir '/data/scans'
+   Data folder /data is not writable by the current user (uid 1000).
+   ```
+
+3. Check who owns the folder:
+
+   ```bash
+   ls -ldn data       # expected owner: 1000 1000
+   ls -ln data        # the files inside must be 1000 1000 too
+   ```
+
+4. Fix it. Rebuild the image: the entrypoint fixes the ownership of `./data` at every start.
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   If you start the container with a custom `user:` in the compose file, the entrypoint cannot change the owner.
+   Fix it by hand and restart:
+
+   ```bash
+   sudo chown -R 1000:1000 data
+   docker compose restart
+   ```
+
+If `curl` answers on the host but the browser does not, the problem is the network, not the data folder. For
+example, Kali may run in a virtual machine and the browser on the physical PC. In that case `localhost` is the
+PC, not Kali: open `http://<Kali IP>:8080`, with the IP from `ip -4 addr`. With NAT networking, also set up a port
+forward to 8080 in the virtual machine settings, or switch to bridged networking.
 
 ## Development
 

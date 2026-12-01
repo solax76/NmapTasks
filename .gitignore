@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Runtime data (SQLite DB, scan results) — anywhere in the tree
+data/
+
+# Secrets / local config (keep only the template)
+.env
+.env.*
+!.env.example
+
+# Vendored nmap source tarball (downloaded at build time, see vendor/README.md)
+vendor/*.tar.bz2
+vendor/*.tar.gz
+vendor/*.tgz
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test / coverage
+coverage/
+.nyc_output/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/settings.local.json
