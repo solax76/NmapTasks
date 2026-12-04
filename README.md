@@ -279,6 +279,7 @@ To add a language (e.g. German):
 | The GUI port is already in use | Set another `PORT` in `.env` and run `docker compose up -d` |
 | No CVEs in the results | The `vulners` script needs Internet access to `vulners.com`. Also, CVEs need a scan level with service detection (2 or higher) and vulnerability scripts (level 4–5, or scripts selected in advanced mode) |
 | The nmap download fails during the build | Use the [offline nmap source](#offline-nmap-source) |
+| A level 4–5 scan fails with `sendto in send_ip_packet_sd: sendto(...) => Operation not permitted` | The host's connection-tracking table is full, so the kernel drops nmap's packets. Full-range scans create many entries, and the default limit is low on hosts with little RAM. Check with `cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max` during a scan, or look for `nf_conntrack: table full` in `sudo dmesg`. Raise the limit: `sudo sysctl -w net.netfilter.nf_conntrack_max=262144`, and put `net.netfilter.nf_conntrack_max=262144` in `/etc/sysctl.d/90-nmaptasks.conf` to keep it after a reboot. If the counter stays well below the limit, look for a firewall rule that drops outgoing traffic (`sudo ufw status verbose`, `sudo nft list ruleset`) |
 | Two instances on the same host log each other out | Browsers share cookies across ports of the same host name. Open the instances with different host names |
 
 ### Installing Docker on Kali Linux
